@@ -6,7 +6,7 @@
   const LS_KEY = APP + '.v1';
   const LS_BACKUPS = APP + '.backups.v1';
   const LS_CONTENT = APP + '.content.v1';
-  const CACHE_NAME = 'jingsu12-v3';
+  const CACHE_NAME = 'jingsu12-v4';
   const DAY_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   const FEEL_LABEL = { easy: '轻松', ok: '刚好', hard: '太累' };
   const ASSETS = [
@@ -35,6 +35,12 @@
     return new Date(p[0], p[1] - 1, p[2]);
   }
   function todayYMD() { return ymd(new Date()); }
+  function mondayOfWeek(dateStr) {
+    const d = parseYMD(dateStr || todayYMD());
+    const dow = d.getDay();
+    d.setDate(d.getDate() + (dow === 0 ? -6 : 1 - dow));
+    return ymd(d);
+  }
   function addDays(dateStr, n) { const d = parseYMD(dateStr); d.setDate(d.getDate() + n); return ymd(d); }
   function diffDays(from, to) {
     const a = parseYMD(from), b = parseYMD(to);
@@ -54,7 +60,7 @@
   }
 
   /* ---------- state ---------- */
-  function freshState() { return { schemaVersion: 1, startDate: todayYMD(), logs: {}, metrics: [] }; }
+  function freshState() { return { schemaVersion: 1, startDate: mondayOfWeek(), logs: {}, metrics: [] }; }
   function normalizeState(obj) {
     const s = (obj && typeof obj === 'object') ? obj : freshState();
     s.schemaVersion = 1;
@@ -379,7 +385,7 @@
     const backups = getBackups();
     const backupHtml = backups.length ? backups.map((b, i) => '<div class="backup-item"><div><strong>' + esc(b.reason || '备份') + '</strong><div class="backup-meta">' + esc(b.time ? new Date(b.time).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '') + '</div></div><button type="button" class="btn btn-ghost btn-sm" data-act="restore-backup" data-index="' + i + '">恢复</button></div>').join('') : '<p class="small muted">暂无备份。每天打开会自动备份一次，最多保留 5 份。</p>';
     const rawWeek = getRawWeek(todayYMD());
-    return '<div class="section"><div class="card"><div class="section-head" style="margin-bottom:6px"><div><div class="section-title">我的计划</div><div class="section-sub">' + esc(CONTENT.meta.profile) + '</div></div><span class="pill pill-soft">' + esc(planWeekLabel(rawWeek)) + '</span></div><div class="setting-row"><div class="grow"><strong>开始日期</strong><p>决定现在是第几周；修改不会删除打卡记录</p></div></div><div class="field" style="margin-bottom:10px"><input id="startDateInput" type="date" value="' + esc(state.startDate) + '"></div><div class="btn-row"><button type="button" class="btn btn-primary btn-sm" data-act="save-start">保存日期</button><button type="button" class="btn btn-ghost btn-sm" data-act="start-today">设为今天</button></div><p class="small muted" style="margin-top:8px">已确认配置：一对哑铃共 20 kg（每只 10 kg）· 居家 · 瑜伽垫 · 无稳固椅子 · 可购置弹力带。计划默认动作不依赖椅子。</p></div></div>' +
+    return '<div class="section"><div class="card"><div class="section-head" style="margin-bottom:6px"><div><div class="section-title">我的计划</div><div class="section-sub">' + esc(CONTENT.meta.profile) + '</div></div><span class="pill pill-soft">' + esc(planWeekLabel(rawWeek)) + '</span></div><div class="setting-row"><div class="grow"><strong>开始日期</strong><p>决定现在是第几周；修改不会删除打卡记录</p></div></div><div class="field" style="margin-bottom:10px"><input id="startDateInput" type="date" value="' + esc(state.startDate) + '"></div><div class="btn-row"><button type="button" class="btn btn-primary btn-sm" data-act="save-start">保存日期</button><button type="button" class="btn btn-ghost btn-sm" data-act="start-today">设为本周一</button></div><p class="small muted" style="margin-top:8px">已确认配置：一对哑铃共 20 kg（每只 10 kg）· 居家 · 瑜伽垫 · 无稳固椅子 · 可购置弹力带。计划默认动作不依赖椅子。</p></div></div>' +
       '<div class="section"><div class="card"><h3>数据与备份</h3><p class="small muted" style="margin-top:4px">数据只保存在本机浏览器；换手机或清缓存前请先导出。</p><div class="btn-row" style="margin-top:10px"><button type="button" class="btn btn-primary btn-sm" data-act="export">导出备份文件</button><button type="button" class="btn btn-secondary btn-sm" data-act="backup">立即备份</button><button type="button" class="btn btn-secondary btn-sm" data-act="import">导入（合并）</button><input id="importFile" type="file" accept="application/json,.json" hidden></div><div style="margin-top:12px">' + backupHtml + '</div><div class="btn-row" style="margin-top:12px"><button type="button" class="btn btn-ghost btn-sm" data-act="check-content">检查内容更新</button><button type="button" class="btn btn-danger btn-sm" data-act="clear">清空本机数据</button></div><p class="small muted" style="margin-top:8px">内容版本：' + esc(CONTENT.version) + '</p></div></div>' +
       '<div class="section"><div class="card card-soft"><h3>安装到手机</h3><ul class="bullet-list" style="margin-top:6px"><li><b>iPhone：</b>Safari 打开本页 → 底部“分享” → “添加到主屏幕” → 添加。</li><li><b>Android：</b>Chrome 打开本页 → 右上角菜单 → “添加到主屏幕 / 安装应用”。</li><li><b>离线：</b>首次打开并联网后会自动缓存页面；之后没网也能打开，内容更新后重新打开生效。</li></ul></div></div>' +
       '<div class="section"><div class="card card-soft"><h3>使用提醒</h3><ul class="bullet-list" style="margin-top:6px"><li>动作出现刺痛、关节痛、撕裂感或肿胀：立即停止该动作；休息 2–3 天仍不缓解请就医。</li><li>肌肉酸胀（延迟性酸痛）常见于训练后 12–24 小时，可轻量活动；不要硬顶。</li><li>每组保留 2–3 次余力（RIR），动作质量优先；加重量一次只加最小档。</li><li>本应用是健身建议，不构成医疗诊断。</li></ul></div></div>';
@@ -737,7 +743,7 @@
       return;
     }
     if (act === 'start-today') {
-      state.startDate = todayYMD(); saveState(); render(); toast('已从今天重新开始（历史保留）');
+      state.startDate = mondayOfWeek(); saveState(); render(); toast('已从本周一开始（历史保留）');
       return;
     }
     if (act === 'check-content') { await refreshContent(); return; }
