@@ -1,5 +1,5 @@
 /* 劲塑 12 · offline-first service worker (scope: /jingsu12/) */
-const CACHE = 'jingsu12-v5';
+const CACHE = 'jingsu12-v4';
 const ASSETS = [
   './',
   './index.html',

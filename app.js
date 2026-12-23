@@ -6,8 +6,7 @@
   const LS_KEY = APP + '.v1';
   const LS_BACKUPS = APP + '.backups.v1';
   const LS_CONTENT = APP + '.content.v1';
-  const LS_UI = APP + '.ui.v1';
-  const CACHE_NAME = 'jingsu12-v5';
+  const CACHE_NAME = 'jingsu12-v4';
   const DAY_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   const FEEL_LABEL = { easy: '轻松', ok: '刚好', hard: '太累' };
   const ASSETS = [
@@ -112,23 +111,8 @@
   }
 
   /* ---------- content ---------- */
-  function fetchWithTimeout(url, options, ms) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), ms || 5000);
-    const opts = Object.assign({}, options || {}, { signal: ctrl.signal });
-    return fetch(url, opts).finally(() => clearTimeout(timer));
-  }
-  function readCachedContent() {
-    try {
-      const raw = localStorage.getItem(LS_CONTENT) || '';
-      if (!raw) return null;
-      const data = JSON.parse(raw);
-      if (data && data.workouts && data.schedule) return data;
-    } catch (e) { /* ignore */ }
-    return null;
-  }
-  async function fetchContentFresh(ms) {
-    const res = await fetchWithTimeout('content.json?t=' + Date.now(), { cache: 'no-store' }, ms || 5000);
+  async function fetchContentFresh() {
+    const res = await fetch('content.json?t=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     if (!data || !data.workouts || !data.schedule) throw new Error('内容格式不正确');
@@ -136,45 +120,23 @@
     return data;
   }
   async function loadContent() {
-    const cached = readCachedContent();
-    if (cached) { CONTENT = cached; return; }
-    CONTENT = await fetchContentFresh(8000);
-  }
-  async function refreshContentSilently() {
-    try {
-      const data = await fetchContentFresh(4500);
-      if (CONTENT && JSON.stringify(data) === JSON.stringify(CONTENT)) return;
-      CONTENT = data;
-      // Don't re-render an open workout / run / video overlay: it would steal focus mid-set.
-      if (!ui.overlay && !isVideoOpen()) render();
-    } catch (e) { /* offline or slow network: keep the local copy */ }
+    let data = null;
+    try { data = await fetchContentFresh(); } catch (e) { console.warn('content fetch failed', e); }
+    if (!data) {
+      try { data = JSON.parse(localStorage.getItem(LS_CONTENT) || 'null'); } catch (e) { data = null; }
+    }
+    if (!data || !data.workouts || !data.schedule) throw new Error('无法加载内容');
+    CONTENT = data;
   }
   async function refreshContent() {
     try {
-      const data = await fetchContentFresh(6000);
+      const data = await fetchContentFresh();
       CONTENT = data;
       render();
       toast('内容已更新');
     } catch (e) {
       toast('更新失败：请检查网络后重试');
     }
-  }
-
-  /* ---------- UI session (survive iOS app switch / reload) ---------- */
-  function saveUI() {
-    try {
-      localStorage.setItem(LS_UI, JSON.stringify({ tab: ui.tab, overlay: ui.overlay, date: todayYMD() }));
-    } catch (e) { /* ignore */ }
-  }
-  function loadUI() {
-    try {
-      const o = JSON.parse(localStorage.getItem(LS_UI) || 'null');
-      if (!o || typeof o !== 'object') return;
-      if (['today', 'plan', 'diet', 'progress', 'me'].indexOf(o.tab) >= 0) ui.tab = o.tab;
-      if (o.date === todayYMD() && o.overlay && (o.overlay.type === 'workout' || o.overlay.type === 'run')) {
-        ui.overlay = o.overlay;
-      }
-    } catch (e) { /* ignore */ }
   }
 
   /* ---------- plan helpers ---------- */
@@ -274,34 +236,9 @@
     if (!ex.videos || !ex.videos.length) return '';
     return '<div class="video-row">' + ex.videos.map(v => {
       const ok = /^BV[0-9A-Za-z]+$/.test(v.bvid || '');
-      if (!ok) return '';
-      return '<button type="button" class="video-btn" data-act="play-video" data-bvid="' + esc(v.bvid) + '" data-title="' + esc(v.title) + '" data-owner="' + esc(v.owner) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>' + esc(v.title) + ' <small>' + esc(v.owner) + ' · ' + esc(v.duration) + '</small></span></button>';
+      const href = ok ? 'https://www.bilibili.com/video/' + v.bvid + '/' : '#';
+      return '<a class="video-btn" href="' + href + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>' + esc(v.title) + ' <small>' + esc(v.owner) + ' · ' + esc(v.duration) + '</small></span></a>';
     }).join('') + '</div>';
-  }
-  function isVideoOpen() {
-    const m = $('#videoModal');
-    return !!(m && m.classList.contains('open'));
-  }
-  function openVideo(bvid, title, owner) {
-    if (!/^BV[0-9A-Za-z]+$/.test(bvid || '')) { toast('视频链接无效'); return; }
-    const modal = $('#videoModal'), frame = $('#videoFrame');
-    if (!modal || !frame) return;
-    $('#videoTitle').textContent = title || '动作讲解';
-    $('#videoMeta').textContent = owner || '';
-    $('#videoOpen').href = 'https://www.bilibili.com/video/' + bvid + '/';
-    // Official Bilibili embed player: keeps the user inside this PWA, so iOS does not reload the app.
-    frame.src = 'https://player.bilibili.com/player.html?bvid=' + encodeURIComponent(bvid) + '&page=1&high_quality=1&danmaku=0';
-    modal.classList.add('open');
-    modal.setAttribute('aria-hidden', 'false');
-    document.body.style.overflow = 'hidden';
-  }
-  function closeVideo() {
-    const modal = $('#videoModal'), frame = $('#videoFrame');
-    if (!modal) return;
-    modal.classList.remove('open');
-    modal.setAttribute('aria-hidden', 'true');
-    if (frame) frame.src = '';
-    document.body.style.overflow = ui.overlay ? 'hidden' : '';
   }
   function warmupBlock(w) {
     if (!w.warmup || !w.warmup.length) return '';
@@ -481,20 +418,11 @@
   function switchTab(tab) {
     if (!CONTENT) return;
     ui.tab = tab;
-    saveUI();
     render();
     window.scrollTo(0, 0);
   }
 
   /* ---------- overlay ---------- */
-  function showOverlayChrome() {
-    const overlay = $('#overlay');
-    if (!overlay) return;
-    overlay.classList.add('open');
-    overlay.setAttribute('aria-hidden', 'false');
-    document.body.classList.add('overlay-open');
-    document.body.style.overflow = 'hidden';
-  }
   function openOverlay(type) {
     if (!CONTENT) return;
     const date = todayYMD();
@@ -516,16 +444,18 @@
       ui.overlay = { type: 'run' };
     }
     saveState();
-    saveUI();
     renderOverlay();
-    showOverlayChrome();
+    const overlay = $('#overlay');
+    overlay.classList.add('open');
+    overlay.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('overlay-open');
+    document.body.style.overflow = 'hidden';
   }
   function closeOverlay() {
     clearTimeout(saveTimer);
     saveState();
     stopTimer();
     ui.overlay = null;
-    saveUI();
     const overlay = $('#overlay');
     if (overlay) {
       overlay.classList.remove('open');
@@ -612,13 +542,13 @@
     if (ui.overlay.type !== 'workout') return;
     const ctx = currentWorkoutContext();
     if (act === 'goto-ex') {
-      saveState(); ui.overlay.exIndex = Math.max(0, Math.min(ctx.exs.length - 1, Number(el.dataset.index) || 0)); saveUI(); renderOverlay(); return;
+      saveState(); ui.overlay.exIndex = Math.max(0, Math.min(ctx.exs.length - 1, Number(el.dataset.index) || 0)); renderOverlay(); return;
     }
     if (act === 'prev-ex') {
-      saveState(); ui.overlay.exIndex = Math.max(0, ctx.idx - 1); saveUI(); renderOverlay(); return;
+      saveState(); ui.overlay.exIndex = Math.max(0, ctx.idx - 1); renderOverlay(); return;
     }
     if (act === 'next-ex') {
-      saveState(); ui.overlay.exIndex = Math.min(ctx.exs.length - 1, ctx.idx + 1); saveUI(); renderOverlay(); return;
+      saveState(); ui.overlay.exIndex = Math.min(ctx.exs.length - 1, ctx.idx + 1); renderOverlay(); return;
     }
     if (act === 'add-set') {
       const log = ensureLog(date);
@@ -868,45 +798,17 @@
     if (skip) skip.addEventListener('click', stopTimer);
     const reload = $('#reloadBtn');
     if (reload) reload.addEventListener('click', () => location.reload());
-    const vmodal = $('#videoModal');
-    if (vmodal) vmodal.addEventListener('click', e => { if (e.target === vmodal) closeVideo(); });
-    const vclose = $('#videoClose');
-    if (vclose) vclose.addEventListener('click', closeVideo);
-    document.addEventListener('click', e => {
-      const v = e.target.closest('[data-act="play-video"]');
-      if (v) { e.preventDefault(); e.stopPropagation(); openVideo(v.dataset.bvid, v.dataset.title, v.dataset.owner); }
-    });
-    document.addEventListener('keydown', e => {
-      if (e.key !== 'Escape') return;
-      if (isVideoOpen()) closeVideo();
-      else if (ui.overlay) closeOverlay();
-    });
   }
   async function init() {
     state = loadState();
     bindGlobal();
-    const hadCache = !!readCachedContent();
     try { await loadContent(); }
     catch (e) { console.warn(e); renderLoadError(); return; }
     maybeDailyBackup();
-    loadUI();
     document.title = CONTENT.meta.title + ' · 男性哑铃塑形计划';
     render();
-    // If iOS reloaded the page while a workout/run overlay was open, put the user back where they were.
-    if (ui.overlay) {
-      const plan = getDayPlan(todayYMD());
-      const ok = (ui.overlay.type === 'workout' && plan.type === 'strength') || (ui.overlay.type === 'run' && plan.type === 'run');
-      if (ok) {
-        ensureLog(todayYMD());
-        renderOverlay();
-        showOverlayChrome();
-      } else {
-        ui.overlay = null; saveUI();
-      }
-    }
     registerSW();
     warmCache();
-    if (hadCache) refreshContentSilently();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
