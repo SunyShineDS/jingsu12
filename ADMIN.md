@@ -30,8 +30,10 @@
 
 ## 数据与同源注意
 
-- 数据键：`jingsu12.v1`（打卡/训练组/指标）、`jingsu12.backups.v1`（最近 5 份）、`jingsu12.content.v1`（内容缓存）
-- 缓存名：`jingsu12-v4`，只删除 `jingsu12-` 前缀旧缓存
+- 数据键：`jingsu12.v1`（打卡/训练组/指标）、`jingsu12.backups.v1`（最近 5 份）、`jingsu12.content.v1`（内容缓存）、`jingsu12.ui.v1`（当前页签/训练位置，同日有效）
+- 缓存名：`jingsu12-v5`，只删除 `jingsu12-` 前缀旧缓存
+- 性能策略：页面先用本机 `jingsu12.content.v1` 立即渲染，`content.json` 5 秒超时后台更新；不会因为 GitHub Pages 慢而卡在加载页
+- 训练恢复：当前动作序号会存 `jingsu12.ui.v1`；iOS 切后台/刷新后自动回到训练模式；组次输入在 160ms 内落盘
 - GitHub Pages 项目站在同一个源 `sunyshineds.github.io` 下，`localStorage` 按源共享，所以**绝不能**使用 `qingying28` 的键名或缓存名
 - 注意：`qingying28` 旧版 service worker 在激活时会删除该源下所有非自身的缓存，可能清掉 `jingsu12-*` 缓存；本应用每次联网打开都会重新写入自己的缓存（`warmCache`），数据（localStorage）不受影响。若需要完全隔离离线缓存，可考虑把本应用部署到独立域名/Netlify/Cloudflare Pages。
 
@@ -44,4 +46,4 @@
 
 ## 视频链接
 
-所有 `bvid` 已逐个调用 B 站 `view` 接口核验可访问（2026-12-22）。B 站视频可能下架；失效时替换 `bvid` 或删除该条 `videos`，不改代码。应用只外链跳转，不下载、不二次上传；封面/视频版权归原作者。
+所有 `bvid` 已逐个调用 B 站 `view` 接口核验可访问（2026-12-22）。B 站视频可能下架；失效时替换 `bvid` 或删除该条 `videos`，不改代码。应用使用 B 站官方嵌入播放器 `https://player.bilibili.com/player.html?bvid=...` 在站内播放，并提供“在 B 站打开”外链兜底；不下载、不二次上传；视频版权归原作者。

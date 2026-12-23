@@ -69,6 +69,25 @@
   </nav>
 
   <div id="overlay" class="overlay" aria-hidden="true"></div>
+  <div id="videoModal" class="video-modal" aria-hidden="true">
+    <div class="video-sheet" role="dialog" aria-modal="true" aria-label="动作讲解视频">
+      <div class="video-top">
+        <div class="video-heading">
+          <strong id="videoTitle">动作讲解</strong>
+          <small id="videoMeta"></small>
+        </div>
+        <button type="button" id="videoClose" class="overlay-close" aria-label="关闭视频">×</button>
+      </div>
+      <div class="video-frame">
+        <iframe id="videoFrame" src="" title="B 站动作讲解视频" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
+      </div>
+      <div class="video-foot">
+        <a id="videoOpen" class="btn btn-ghost btn-sm" href="#" target="_blank" rel="noopener">在 B 站打开 / 发弹幕</a>
+        <span class="video-tip">看完点 × 回来，不会刷新训练进度</span>
+      </div>
+    </div>
+  </div>
+
   <div id="restTimer" class="rest-timer" hidden>
     <span class="rest-label">组间休息</span>
     <strong id="restCount">--</strong>
